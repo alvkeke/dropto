@@ -57,8 +57,8 @@ object DataManager {
     }
 
     private const val PREFERENCE_NAME = "active_user"
-    private const val KEY_USER_DOMAIN = "active_user_domain"
     private const val KEY_USER_ID = "active_user_id"
+    private const val KEY_USER_CREDENTIAL = "active_user_credential"
 
     private fun userPreference() =
         appContext.getSharedPreferences(PREFERENCE_NAME, Context.MODE_PRIVATE)
@@ -75,7 +75,7 @@ object DataManager {
                 val profile = result.profile
                 user.name = profile?.nickname ?: user.id
                 user.avatar = profile?.avatar
-                if (!saveActiveUser(user)) {
+                if (!saveActiveUser(user, credential)) {
                     return@withContext appContext.getString(R.string.string_login_failed)
                 }
 
@@ -96,51 +96,52 @@ object DataManager {
         }
     }
 
-    suspend fun loadActiveUser(): Boolean = withContext(Dispatchers.IO) {
-        val prefs = userPreference()
-        val userId = prefs.getString(KEY_USER_ID, null)
-        if (userId == null) {
-            Log.i(TAG, "No active user saved in the preference")
-            return@withContext false
-        }
+    suspend fun tryLoginActiveUser(): Boolean = withContext(Dispatchers.IO) {
+        val user = loadActiveUser() ?: return@withContext false
+        login(user, loadActiveCredential()) == null
+    }
 
-        // no domain stored means the account only lives on this device
-        val user = User(prefs.getString(KEY_USER_DOMAIN, null), userId)
-        // no plain text password was kept for a local account, the provider only checks existence
-        if (login(user, null) == null) return@withContext true
+    private suspend fun loadActiveUser(): User? = withContext(Dispatchers.IO) {
+        val userId = userPreference().getString(KEY_USER_ID, null)
+            ?: return@withContext null
 
-        Log.i(TAG, "Failed to restore the active user: ${user.fullUserId}")
-        currentUser = null
-        currentUserAvator = null
-        localProvider.logout()
-        false
+        // a saved account only lives on this device as long as no server account exists
+        User(null, userId)
+    }
+
+    /** The credential saved with the account, null when the account has none. */
+    private suspend fun loadActiveCredential(): String? = withContext(Dispatchers.IO) {
+        userPreference().getString(KEY_USER_CREDENTIAL, null)
     }
 
     /** @return false when the preference could not be written, the account is not claimed then */
     @SuppressLint("UseKtx")
-    private fun saveActiveUser(user: User): Boolean {
-        // commit, the database path is derived from this record as soon as the login returns
-        val editor = userPreference().edit().putString(KEY_USER_ID, user.id)
-        if (user.domain == null) {
-            editor.remove(KEY_USER_DOMAIN)
-        } else {
-            editor.putString(KEY_USER_DOMAIN, user.domain)
+    private suspend fun saveActiveUser(user: User, credential: String?): Boolean =
+        withContext(Dispatchers.IO) {
+            val editor = userPreference().edit().putString(KEY_USER_ID, user.id)
+            if (credential == null) {
+                editor.remove(KEY_USER_CREDENTIAL)
+            } else {
+                editor.putString(KEY_USER_CREDENTIAL, credential)
+            }
+
+            // commit, the next start reads this back to log the same account in by itself
+            val saved = editor.commit()
+            if (!saved) Log.e(TAG, "Failed to save the active user: ${user.fullUserId}")
+            saved
         }
 
-        val saved = editor.commit()
-        if (!saved) Log.e(TAG, "Failed to save the active user: ${user.fullUserId}")
-        return saved
+    private suspend fun clearActiveUser(): Boolean = withContext(Dispatchers.IO) {
+        val cleared = userPreference().edit()
+            .remove(KEY_USER_ID)
+            .remove(KEY_USER_CREDENTIAL)
+            .commit()
+        if (!cleared) Log.e(TAG, "Failed to clear the active user")
+        cleared
     }
 
-    suspend fun deactivateUser(): Boolean = withContext(Dispatchers.IO) {
-        val cleared = userPreference().edit()
-            .remove(KEY_USER_DOMAIN)
-            .remove(KEY_USER_ID)
-            .commit()
-        if (!cleared) {
-            Log.e(TAG, "Failed to clear the active user")
-            return@withContext false
-        }
+    suspend fun logout(): Boolean = withContext(Dispatchers.IO) {
+        if (!clearActiveUser()) return@withContext false
 
         currentUser = null
         currentUserAvator = null

@@ -42,9 +42,7 @@ class StartupActivity : AppCompatActivity() {
         lifecycleScope.launch(Dispatchers.IO) {
             FileHelper.folderInitAndMigrate(this@StartupActivity)
             DataManager.migrateLegacyDatabase()
-            val success = DataManager.loadActiveUser()
-
-            if (success) {
+            if (DataManager.tryLoginActiveUser()) {
                 postLoginExec()
             } else {
                 withContext(Dispatchers.Main) { showLogin() }

@@ -121,7 +121,7 @@ class MgmtPageFragment : Fragment(), FragmentOnBackListener {
 
         userLogout.setOnClickListener {
             lifecycleScope.launch {
-                if (!DataManager.deactivateUser()) return@launch
+                if (!DataManager.logout()) return@launch
                 requireActivity().startActivity(
                     Intent(requireActivity(), StartupActivity::class.java).apply {
                         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)

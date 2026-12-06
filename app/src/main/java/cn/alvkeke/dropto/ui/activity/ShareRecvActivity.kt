@@ -135,7 +135,7 @@ class ShareRecvActivity : AppCompatActivity(), CategorySelectorFragment.Category
         lifecycleScope.launch {
             val ready = withContext(Dispatchers.IO) {
                 DataManager.migrateLegacyDatabase()
-                if (!DataManager.loadActiveUser()) return@withContext false
+                if (!DataManager.tryLoginActiveUser()) return@withContext false
                 DataManager.loadCategories()
                 FileHelper.folderInitAndMigrate(this@ShareRecvActivity)
                 true
