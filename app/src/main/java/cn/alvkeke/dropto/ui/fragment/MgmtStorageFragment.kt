@@ -20,7 +20,7 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import cn.alvkeke.dropto.R
 import cn.alvkeke.dropto.runtime.DataManager
-import cn.alvkeke.dropto.provider.local.FileHelper
+import cn.alvkeke.dropto.datasource.local.FileHelper
 import cn.alvkeke.dropto.ui.activity.MainViewModel
 import cn.alvkeke.dropto.ui.adapter.AttachmentListAdapter
 import cn.alvkeke.dropto.ui.intf.FragmentOnBackListener

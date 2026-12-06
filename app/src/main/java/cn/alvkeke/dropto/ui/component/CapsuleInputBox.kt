@@ -31,7 +31,7 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import cn.alvkeke.dropto.R
 import cn.alvkeke.dropto.runtime.model.AttachmentFile
-import cn.alvkeke.dropto.provider.local.FileHelper
+import cn.alvkeke.dropto.datasource.local.FileHelper
 import cn.alvkeke.dropto.ui.loader.ImageLoader
 import cn.alvkeke.dropto.ui.listener.OnRecyclerViewTouchListener
 import kotlinx.coroutines.CoroutineScope

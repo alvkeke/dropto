@@ -1,8 +1,8 @@
-package cn.alvkeke.dropto.provider.model
+package cn.alvkeke.dropto.datasource.model
 
 /**
- * A note as a provider stores it. The state flags are single fields here, their bit layout is a
- * storage detail that stays inside each provider.
+ * A note as a data source stores it. The state flags are single fields here, their bit layout is
+ * a storage detail that stays inside each source.
  */
 data class NoteRecord(
     val id: Long,

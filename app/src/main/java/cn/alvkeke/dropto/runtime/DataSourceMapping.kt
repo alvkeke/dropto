@@ -1,22 +1,22 @@
 package cn.alvkeke.dropto.runtime
 
 import android.util.Log
-import cn.alvkeke.dropto.provider.local.FileHelper
-import cn.alvkeke.dropto.provider.model.AttachmentRecord
-import cn.alvkeke.dropto.provider.model.CategoryRecord
-import cn.alvkeke.dropto.provider.model.NoteRecord
-import cn.alvkeke.dropto.provider.model.UserRecord
+import cn.alvkeke.dropto.datasource.local.FileHelper
+import cn.alvkeke.dropto.datasource.model.AttachmentRecord
+import cn.alvkeke.dropto.datasource.model.CategoryRecord
+import cn.alvkeke.dropto.datasource.model.NoteRecord
+import cn.alvkeke.dropto.datasource.model.UserRecord
 import cn.alvkeke.dropto.runtime.model.AttachmentFile
 import cn.alvkeke.dropto.runtime.model.Category
 import cn.alvkeke.dropto.runtime.model.NoteItem
 import cn.alvkeke.dropto.runtime.model.User
 
-private const val TAG = "ProviderDataMapping"
+private const val TAG = "DataSourceMapping"
 
 /**
- * The provider hands over its [CategoryRecord] / [NoteRecord] records, the UI works on the runtime
+ * A data source hands over its [CategoryRecord] / [NoteRecord] records, the UI works on the runtime
  * models ([Category] / [NoteItem]), so everything passing between the two layers is translated
- * here. Both directions only use the shared records, so any provider can take part.
+ * here. Both directions only use the shared records, so any data source can take part.
  */
 
 internal fun CategoryRecord.toRuntime(): Category {
@@ -33,7 +33,7 @@ internal fun AttachmentRecord.toRuntime(): AttachmentFile =
     AttachmentFile.from(FileHelper.attachmentStorage, md5, name, attachmentType(type))
 
 internal fun AttachmentFile.toRecord(): AttachmentRecord =
-    // the provider stores the ordinals, they have to stay in sync with its TYPE_* constants
+    // the storage keeps the ordinals, they have to stay in sync with its TYPE_* constants
     AttachmentRecord(md5, name, type.ordinal)
 
 internal fun NoteRecord.toRuntime(): NoteItem {

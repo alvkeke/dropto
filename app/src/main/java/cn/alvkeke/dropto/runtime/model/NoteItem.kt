@@ -1,7 +1,7 @@
 package cn.alvkeke.dropto.runtime.model
 
 import android.util.Log
-import cn.alvkeke.dropto.provider.local.FileHelper
+import cn.alvkeke.dropto.datasource.local.FileHelper
 import java.io.Serializable
 
 class NoteItem : Serializable, Cloneable {

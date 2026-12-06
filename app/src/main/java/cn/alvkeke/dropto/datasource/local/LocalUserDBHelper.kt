@@ -1,4 +1,4 @@
-package cn.alvkeke.dropto.provider.local
+package cn.alvkeke.dropto.datasource.local
 
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase

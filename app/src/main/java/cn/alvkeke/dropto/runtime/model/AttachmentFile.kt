@@ -1,6 +1,6 @@
 package cn.alvkeke.dropto.runtime.model
 
-import cn.alvkeke.dropto.provider.local.FileHelper
+import cn.alvkeke.dropto.datasource.local.FileHelper
 import java.io.File
 
 class AttachmentFile(val md5file: File, var name: String, val type: Type) {

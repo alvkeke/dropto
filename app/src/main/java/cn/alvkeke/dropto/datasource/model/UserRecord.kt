@@ -1,6 +1,6 @@
-package cn.alvkeke.dropto.provider.model
+package cn.alvkeke.dropto.datasource.model
 
-/** An account as a provider stores it, [userId] is the id inside the domain of that provider. */
+/** An account as a data source stores it, [userId] is the id inside the domain of that source. */
 data class UserRecord(
     val userId: String,
     val nickname: String?,

@@ -17,7 +17,7 @@ import androidx.fragment.app.Fragment
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import cn.alvkeke.dropto.runtime.model.AttachmentFile
-import cn.alvkeke.dropto.provider.local.FileHelper
+import cn.alvkeke.dropto.datasource.local.FileHelper
 import cn.alvkeke.dropto.ui.fragment.ImageViewerFragment
 import cn.alvkeke.dropto.ui.fragment.NoteListFragment.Companion.TAG
 

@@ -27,7 +27,7 @@ import cn.alvkeke.dropto.runtime.model.NoteItem
 import cn.alvkeke.dropto.debug.DebugFunction.tryExtractResImages
 import cn.alvkeke.dropto.runtime.DataManager
 import cn.alvkeke.dropto.runtime.DataManagerListener
-import cn.alvkeke.dropto.provider.local.FileHelper
+import cn.alvkeke.dropto.datasource.local.FileHelper
 import cn.alvkeke.dropto.ui.UserInterfaceHelper.observeSystemBarInsets
 import cn.alvkeke.dropto.ui.UserInterfaceHelper.applyPadding
 import cn.alvkeke.dropto.ui.UserInterfaceHelper.setTopMargin

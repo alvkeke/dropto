@@ -62,7 +62,7 @@ class LoginFragment : Fragment() {
         loginButton.isEnabled = false
 
         viewLifecycleOwner.lifecycleScope.launch {
-            // the provider decides whether the id is usable and the credential matches it
+            // the data source decides whether the id is usable and the credential matches it
             val error = DataManager.login(User(domain = null, id = id), password)
             if (error == null) {
                 (activity as? LoginActivity)?.onLoginSucceeded()

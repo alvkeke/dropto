@@ -16,9 +16,9 @@ import cn.alvkeke.dropto.runtime.model.Category
 import cn.alvkeke.dropto.runtime.model.NoteItem
 import cn.alvkeke.dropto.runtime.DataManager
 import cn.alvkeke.dropto.runtime.DataManager.categories
-import cn.alvkeke.dropto.provider.local.FileHelper
-import cn.alvkeke.dropto.provider.local.FileHelper.getFileNameFromUri
-import cn.alvkeke.dropto.provider.local.FileHelper.saveUriToFile
+import cn.alvkeke.dropto.datasource.local.FileHelper
+import cn.alvkeke.dropto.datasource.local.FileHelper.getFileNameFromUri
+import cn.alvkeke.dropto.datasource.local.FileHelper.saveUriToFile
 import cn.alvkeke.dropto.ui.fragment.CategorySelectorFragment
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch

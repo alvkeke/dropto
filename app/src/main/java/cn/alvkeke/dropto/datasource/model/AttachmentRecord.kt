@@ -1,6 +1,6 @@
-package cn.alvkeke.dropto.provider.model
+package cn.alvkeke.dropto.datasource.model
 
-/** An attachment of a note, its content is the file the provider names by [md5]. */
+/** An attachment of a note, its content is the file the data source names by [md5]. */
 data class AttachmentRecord(
     val md5: String,
     val name: String,

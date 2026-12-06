@@ -1,16 +1,16 @@
-package cn.alvkeke.dropto.provider.local
+package cn.alvkeke.dropto.datasource.local
 
 import android.content.ContentValues
 import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteException
 import android.util.Log
-import cn.alvkeke.dropto.provider.local.LocalUserDBHelper.Companion.COLUMN_AVATAR
-import cn.alvkeke.dropto.provider.local.LocalUserDBHelper.Companion.COLUMN_NICKNAME
-import cn.alvkeke.dropto.provider.local.LocalUserDBHelper.Companion.COLUMN_PASSWORD
-import cn.alvkeke.dropto.provider.local.LocalUserDBHelper.Companion.COLUMN_USER_ID
-import cn.alvkeke.dropto.provider.local.LocalUserDBHelper.Companion.TABLE_USER
-import cn.alvkeke.dropto.provider.model.UserRecord
+import cn.alvkeke.dropto.datasource.local.LocalUserDBHelper.Companion.COLUMN_AVATAR
+import cn.alvkeke.dropto.datasource.local.LocalUserDBHelper.Companion.COLUMN_NICKNAME
+import cn.alvkeke.dropto.datasource.local.LocalUserDBHelper.Companion.COLUMN_PASSWORD
+import cn.alvkeke.dropto.datasource.local.LocalUserDBHelper.Companion.COLUMN_USER_ID
+import cn.alvkeke.dropto.datasource.local.LocalUserDBHelper.Companion.TABLE_USER
+import cn.alvkeke.dropto.datasource.model.UserRecord
 
 private const val TAG = "UserDBFunctions"
 

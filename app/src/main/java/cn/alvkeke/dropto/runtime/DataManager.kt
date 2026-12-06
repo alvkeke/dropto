@@ -5,9 +5,9 @@ import android.content.Context
 import android.graphics.drawable.Drawable
 import android.util.Log
 import cn.alvkeke.dropto.R
-import cn.alvkeke.dropto.provider.local.LocalProvider
-import cn.alvkeke.dropto.provider.model.LoginResult as ProviderLoginResult
-import cn.alvkeke.dropto.provider.model.UserRecord
+import cn.alvkeke.dropto.datasource.local.LocalDataSource
+import cn.alvkeke.dropto.datasource.model.LoginResult
+import cn.alvkeke.dropto.datasource.model.UserRecord
 import cn.alvkeke.dropto.runtime.model.Category
 import cn.alvkeke.dropto.runtime.model.NoteItem
 import cn.alvkeke.dropto.runtime.model.User
@@ -21,9 +21,9 @@ import java.io.File
 
 /**
  * The only entry point to the data of the app, every query and write task goes through here.
- * It owns the runtime data the UI observes, drives the provider, and translates between the provider
- * records and the runtime models, so business code never touches a provider, its SQL extensions or
- * [CoreService] directly.
+ * It owns the runtime data the UI observes, drives the data source, and translates between the
+ * records and the runtime models, so business code never touches a data source, its SQL
+ * extensions or [CoreService] directly.
  */
 object DataManager {
 
@@ -31,12 +31,12 @@ object DataManager {
 
     private lateinit var appContext: Context
 
-    private lateinit var localProvider: LocalProvider
+    private lateinit var localDataSource: LocalDataSource
 
     /** Called once from the application, operations may outlive the UI that asked for them. */
     fun init(context: Context) {
         appContext = context.applicationContext
-        localProvider = LocalProvider(appContext)
+        localDataSource = LocalDataSource(appContext)
     }
 
     // the network side is not implemented yet, this is the seam where it will be driven from
@@ -70,8 +70,8 @@ object DataManager {
             return@withContext appContext.getString(R.string.string_login_failed)
         }
 
-        when (val result = localProvider.login(user.id, credential)) {
-            is ProviderLoginResult.Success -> {
+        when (val result = localDataSource.login(user.id, credential)) {
+            is LoginResult.Success -> {
                 val profile = result.profile
                 user.name = profile?.nickname ?: user.id
                 user.avatar = profile?.avatar
@@ -85,13 +85,13 @@ object DataManager {
                 null
             }
 
-            ProviderLoginResult.InvalidInput ->
+            LoginResult.InvalidInput ->
                 appContext.getString(R.string.string_login_id_invalid)
 
-            ProviderLoginResult.InvalidCredentials ->
+            LoginResult.InvalidCredentials ->
                 appContext.getString(R.string.string_login_wrong_password)
 
-            ProviderLoginResult.Failure ->
+            LoginResult.Failure ->
                 appContext.getString(R.string.string_login_failed)
         }
     }
@@ -145,7 +145,7 @@ object DataManager {
 
         currentUser = null
         currentUserAvator = null
-        localProvider.logout()
+        localDataSource.logout()
         Log.i(TAG, "User logged out")
         true
     }
@@ -156,7 +156,7 @@ object DataManager {
             return@withContext false
         }
         val user = currentUser ?: return@withContext false
-        val updated = localProvider.updateProfile(
+        val updated = localDataSource.updateProfile(
             UserRecord(userId = user.id, nickname = name, avatar = user.avatar)
         )
         if (!updated) {
@@ -171,15 +171,15 @@ object DataManager {
     // TODO: only Local user available now, implement network user in feature
     suspend fun registerUser(user: User, password: String): Boolean {
         if (!isLocalUser(user)) return false
-        return localProvider.createUser(user.toRecord(), password)
+        return localDataSource.createUser(user.toRecord(), password)
     }
 
     /** Exposed for the forms, which want to report an unusable id before asking for a password. */
-    fun isValidLocalUserId(id: String): Boolean = localProvider.isValidUserId(id)
+    fun isValidLocalUserId(id: String): Boolean = localDataSource.isValidUserId(id)
 
     /** The domain rules of this device, only the local accounts can be registered here. */
     private fun isLocalUser(user: User): Boolean =
-        user.domain == null && localProvider.isValidUserId(user.id)
+        user.domain == null && localDataSource.isValidUserId(user.id)
 
     @JvmStatic
     var categories: ArrayList<Category> = ArrayList()
@@ -212,42 +212,42 @@ object DataManager {
     }
 
     fun prepareDatabase() {
-        localProvider.prepare()
+        localDataSource.prepare()
     }
 
     @Suppress("unused")
     fun destroyDatabase() {
-        localProvider.destroy()
+        localDataSource.destroy()
     }
 
     suspend fun migrateLegacyDatabase() = withContext(Dispatchers.IO) {
         // the notes of the old layout only belong to the local user, they land in its database
-        when (localProvider.migrateLegacy(User.LOCAL.id)) {
-            LocalProvider.LegacyMigration.NO_LEGACY,
-            LocalProvider.LegacyMigration.FAILED -> return@withContext
-            LocalProvider.LegacyMigration.ALREADY_MIGRATED,
-            LocalProvider.LegacyMigration.COPIED -> addDefaultLocalUser()
+        when (localDataSource.migrateLegacy(User.LOCAL.id)) {
+            LocalDataSource.LegacyMigration.NO_LEGACY,
+            LocalDataSource.LegacyMigration.FAILED -> return@withContext
+            LocalDataSource.LegacyMigration.ALREADY_MIGRATED,
+            LocalDataSource.LegacyMigration.COPIED -> addDefaultLocalUser()
         }
     }
 
     /** The migrated notes belong to the default user, that account has to exist and be active. */
     private suspend fun addDefaultLocalUser() {
-        val created = localProvider.createUser(
+        val created = localDataSource.createUser(
             User.LOCAL.toRecord(), User.DEFAULT_LOCAL_USER_PWD
         )
         // the account was just created, checking existence is enough to claim it
         if (created) login(User.LOCAL, null)
     }
 
-    fun legacyDatabaseFile(): File? = localProvider.legacyFile()
+    fun legacyDatabaseFile(): File? = localDataSource.legacyFile()
 
     /** Same as [prepareDatabaseForExport], for the database left behind by the migration. */
     suspend fun prepareLegacyDatabaseForExport(): File? = withContext(Dispatchers.IO) {
-        localProvider.prepareLegacyExport()
+        localDataSource.prepareLegacyExport()
     }
 
     suspend fun deleteLegacyDatabase() = withContext(Dispatchers.IO) {
-        localProvider.deleteLegacy()
+        localDataSource.deleteLegacy()
     }
 
     @JvmStatic
@@ -255,7 +255,7 @@ object DataManager {
         // loading replaces the runtime list, callers may reload after the activity was recreated
         categories.clear()
         try {
-            categories.addAll(localProvider.loadCategories().map { it.toRuntime() })
+            categories.addAll(localDataSource.loadCategories().map { it.toRuntime() })
         } catch (e: Exception) {
             Log.e(TAG, "Failed to retrieve category data from database: $e")
         }
@@ -268,7 +268,7 @@ object DataManager {
             return true
 
         try {
-            category.noteItems.addAll(localProvider.loadNotes(category.id).map { it.toRuntime() })
+            category.noteItems.addAll(localDataSource.loadNotes(category.id).map { it.toRuntime() })
             category.isInitialized = true
         } catch (e: Exception) {
             Log.e(TAG, "Failed to load notes for category, $e")
@@ -280,7 +280,7 @@ object DataManager {
 
     fun getReactionList(): MutableList<String> {
         return try {
-            localProvider.loadReactions().toMutableList()
+            localDataSource.loadReactions().toMutableList()
         } catch (e: Exception) {
             Log.e(TAG, "Failed to get reaction list: $e")
             mutableListOf()
@@ -346,7 +346,7 @@ object DataManager {
 
     private fun doCreateCategory(category: Category): Int {
         return try {
-            category.id = localProvider.insertCategory(category.toRecord())
+            category.id = localDataSource.insertCategory(category.toRecord())
             categories.add(category)
             categories.indexOf(category)
         } catch (e: Exception) {
@@ -363,7 +363,7 @@ object DataManager {
         }
         return try {
             // the store removes the notes of the category along with it
-            if (0 == localProvider.deleteCategory(category.id)) {
+            if (0 == localDataSource.deleteCategory(category.id)) {
                 Log.e(TAG, "no category row be deleted in database")
             }
             categories.remove(category)
@@ -381,7 +381,7 @@ object DataManager {
             return -1
         }
         return try {
-            if (0 == localProvider.updateCategory(category.toRecord())) {
+            if (0 == localDataSource.updateCategory(category.toRecord())) {
                 Log.e(TAG, "no category row be updated")
             }
             index
@@ -393,7 +393,7 @@ object DataManager {
 
     private fun doReorderCategories(categories: List<Category>): Boolean {
         return try {
-            localProvider.reorderCategories(categories.map { it.id })
+            localDataSource.reorderCategories(categories.map { it.id })
             true
         } catch (e: Exception) {
             Log.e(TAG, "Failed to reorder categories: $e")
@@ -411,7 +411,7 @@ object DataManager {
 
         note.categoryId = category.id
         try {
-            note.id = localProvider.insertNote(note.toRecord())
+            note.id = localDataSource.insertNote(note.toRecord())
         } catch (e: Exception) {
             Log.e(TAG, "Failed to add new item to database!", e)
             return -1
@@ -435,7 +435,7 @@ object DataManager {
         if (index == -1) return null
 
         return try {
-            if (0 == localProvider.setNoteDeleted(note.id, true)) Log.e(TAG, "no row be deleted")
+            if (0 == localDataSource.setNoteDeleted(note.id, true)) Log.e(TAG, "no row be deleted")
             // TODO: need to think how to treat the deleted item, mark it as deleted now
             note.isDeleted = true
             index
@@ -456,7 +456,7 @@ object DataManager {
         if (index == -1) return null
 
         return try {
-            if (0 == localProvider.setNoteDeleted(note.id, false)) {
+            if (0 == localDataSource.setNoteDeleted(note.id, false)) {
                 Log.e(TAG, "no row be restored in database")
             }
             note.isDeleted = false
@@ -483,7 +483,7 @@ object DataManager {
         val index = category.indexNoteItem(oldItem)
         newItem.id = oldItem.id
         return try {
-            val updated = localProvider.updateNote(newItem.toRecord())
+            val updated = localDataSource.updateNote(newItem.toRecord())
             if (0 == updated) {
                 Log.i(TAG, "no item was updated")
                 -1
@@ -499,7 +499,7 @@ object DataManager {
 
     private fun doSaveReactionList(reactions: List<String>) {
         try {
-            localProvider.saveReactions(reactions)
+            localDataSource.saveReactions(reactions)
         } catch (e: Exception) {
             Log.e(TAG, "Failed to save reaction list: $e")
         }
@@ -510,6 +510,6 @@ object DataManager {
      * complete.
      */
     suspend fun prepareDatabaseForExport(): File = withContext(Dispatchers.IO) {
-        localProvider.exportFile()
+        localDataSource.exportFile()
     }
 }

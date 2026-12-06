@@ -41,7 +41,7 @@ import cn.alvkeke.dropto.runtime.model.NoteItem
 import cn.alvkeke.dropto.runtime.DataManager
 import cn.alvkeke.dropto.runtime.DataManagerListener
 import cn.alvkeke.dropto.runtime.DataManager.categories
-import cn.alvkeke.dropto.provider.local.FileHelper
+import cn.alvkeke.dropto.datasource.local.FileHelper
 import cn.alvkeke.dropto.ui.loader.ImageLoader
 import cn.alvkeke.dropto.ui.UserInterfaceHelper.copyText
 import cn.alvkeke.dropto.ui.UserInterfaceHelper.observeSystemBarInsets

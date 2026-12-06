@@ -1,25 +1,25 @@
-package cn.alvkeke.dropto.provider.local
+package cn.alvkeke.dropto.datasource.local
 
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.util.Log
 import androidx.core.database.sqlite.transaction
-import cn.alvkeke.dropto.provider.model.CategoryRecord
-import cn.alvkeke.dropto.provider.model.LoginResult
-import cn.alvkeke.dropto.provider.model.NoteRecord
-import cn.alvkeke.dropto.provider.model.UserRecord
+import cn.alvkeke.dropto.datasource.model.CategoryRecord
+import cn.alvkeke.dropto.datasource.model.LoginResult
+import cn.alvkeke.dropto.datasource.model.NoteRecord
+import cn.alvkeke.dropto.datasource.model.UserRecord
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 
 /**
- * The provider that keeps everything on this device: the accounts of the device (`localuser.db`),
+ * The data source that keeps everything on this device: the accounts of the device (`localuser.db`),
  * the categories and notes of the active user (`data.db`) and the database files behind them.
  *
- * One provider is a self contained unit, a provider for a server would be a sibling of this class
+ * One data source is a self contained unit, a data source for a server would be a sibling of this
  * with the same shape instead of a part of it.
  */
-class LocalProvider(context: Context) {
+class LocalDataSource(context: Context) {
 
     private val appContext = context.applicationContext
 
@@ -173,7 +173,7 @@ class LocalProvider(context: Context) {
     fun deleteCategory(id: Long): Int = write { db ->
         // the notes have no foreign key, the cascade and the row removal go in one transaction
         db.transaction {
-            // explicit receiver: the same names exist as members of this provider
+            // explicit receiver: the same names exist as members of this data source
             this.deleteNotes(id)
             this.deleteCategory(id)
         }
@@ -297,7 +297,7 @@ class LocalProvider(context: Context) {
     }
 
     companion object {
-        private const val TAG = "LocalProvider"
+        private const val TAG = "LocalDataSource"
 
         private const val DATABASES_DIR = "databases"
         private const val DATABASE_NAME = "data.db"
