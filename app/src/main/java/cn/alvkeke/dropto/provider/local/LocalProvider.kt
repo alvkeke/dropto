@@ -5,6 +5,7 @@ import android.database.sqlite.SQLiteDatabase
 import android.util.Log
 import androidx.core.database.sqlite.transaction
 import cn.alvkeke.dropto.provider.model.CategoryRecord
+import cn.alvkeke.dropto.provider.model.LoginResult
 import cn.alvkeke.dropto.provider.model.NoteRecord
 import cn.alvkeke.dropto.provider.model.UserRecord
 import kotlinx.coroutines.Dispatchers
@@ -26,17 +27,12 @@ class LocalProvider(context: Context) {
         LocalUserDBHelper(appContext).writableDatabase
     }
 
-    /** The database of the active user, bound by [openUser]. */
+    /** The database of the active account, opened by [login] and closed by [logout]. */
     private var userDatabaseFile: File? = null
 
     // ----------------------------------------------------------------- files
 
-    /** [domain] is null while the account only lives on this device. */
-    fun openUser(domain: String?, userId: String) {
-        userDatabaseFile = databaseFileOf(domain, userId)
-    }
-
-    fun closeUser() {
+    fun logout() {
         userDatabaseFile = null
     }
 
@@ -63,6 +59,35 @@ class LocalProvider(context: Context) {
 
     // --------------------------------------------------------------- accounts
 
+    fun isValidUserId(userId: String): Boolean = USER_ID_PATTERN.matches(userId)
+
+    suspend fun login(userId: String, credential: String?): LoginResult =
+        withContext(Dispatchers.IO) {
+            if (!isValidUserId(userId)) {
+                Log.i(TAG, "Invalid user id: $userId")
+                return@withContext LoginResult.InvalidInput
+            }
+
+            try {
+                val profile = accountDatabase.queryUser(userId)
+                    ?: return@withContext LoginResult.InvalidCredentials
+
+                if (credential != null) {
+                    val stored = accountDatabase.queryPassword(userId).orEmpty()
+                    if (!PasswordHelper.matches(credential, stored)) {
+                        return@withContext LoginResult.InvalidCredentials
+                    }
+                }
+
+                // the path of a database never leaves this class, a rejected account opens nothing
+                userDatabaseFile = databaseFileOf(null, userId)
+                LoginResult.Success(profile)
+            } catch (e: Exception) {
+                Log.e(TAG, "Failed to authenticate $userId", e)
+                LoginResult.Failure
+            }
+        }
+
     suspend fun exists(userId: String): Boolean = withContext(Dispatchers.IO) {
         accountDatabase.hasUser(userId)
     }
@@ -71,20 +96,14 @@ class LocalProvider(context: Context) {
         !accountDatabase.queryPassword(userId).isNullOrEmpty()
     }
 
-    suspend fun verifyUser(userId: String, password: String): Boolean =
-        withContext(Dispatchers.IO) {
-            if (!accountDatabase.hasUser(userId)) {
-                Log.i(TAG, "No such local user: $userId")
-                return@withContext false
-            }
-
-            val stored = accountDatabase.queryPassword(userId) ?: return@withContext false
-            PasswordHelper.matches(password, stored)
-        }
-
     /** An id that is taken is never modified, an empty password registers an account without one. */
     suspend fun createUser(record: UserRecord, password: String): Boolean =
         withContext(Dispatchers.IO) {
+            if (!isValidUserId(record.userId)) {
+                Log.i(TAG, "Invalid user id: ${record.userId}")
+                return@withContext false
+            }
+
             if (accountDatabase.hasUser(record.userId)) {
                 Log.i(TAG, "User exists already: ${record.userId}")
                 return@withContext false
@@ -206,13 +225,13 @@ class LocalProvider(context: Context) {
     fun exportFile(): File = prepareExport(userDatabase())
 
     /**
-     * Copy the database of the layout used before users existed into the database of the account
-     * described by [domain] and [userId]. The old file is kept, a failed copy leaves no half
-     * written file behind.
+     * Copy the database of the layout used before users existed into the database of [userId],
+     * which is always a local account. The old file is kept, a failed copy leaves no half written
+     * file behind.
      */
-    fun migrateLegacy(domain: String?, userId: String): LegacyMigration {
+    fun migrateLegacy(userId: String): LegacyMigration {
         val oldDb = legacyFile() ?: return LegacyMigration.NO_LEGACY
-        val target = databaseFileOf(domain, userId)
+        val target = databaseFileOf(null, userId)
         if (target.isFile) {
             Log.i(TAG, "Database of the target user already exists, nothing to migrate")
             return LegacyMigration.ALREADY_MIGRATED
@@ -291,5 +310,8 @@ class LocalProvider(context: Context) {
 
         // sqlite derives these names from the database file name, they can only be handled together
         private val DATABASE_SIDE_SUFFIX = arrayOf("-journal", "-wal", "-shm")
+
+        // an id becomes a directory name, so the rule also keeps the path inside databases/
+        private val USER_ID_PATTERN = Regex("^[A-Za-z0-9_]{6,10}$")
     }
 }

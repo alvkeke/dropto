@@ -19,8 +19,5 @@ data class User(
         const val DEFAULT_LOCAL_USER_PWD: String = ""
 
         val LOCAL: User = User(null, DEFAULT_LOCAL_USER_ID, "Local User")
-
-        private val ID_PATTERN = Regex("^[A-Za-z0-9_]{6,10}$")
-        fun isValidId(id: String): Boolean = ID_PATTERN.matches(id)
     }
 }

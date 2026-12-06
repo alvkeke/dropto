@@ -62,16 +62,16 @@ class RegisterFragment : Fragment() {
         val id = userIdInput.text.toString().trim()
         val password = passwordInput.text
         val repeat = passwordRepeatInput.text
-        if (!User.isValidId(id)) {
-            showError(R.string.string_login_id_invalid)
+        if (!DataManager.isValidLocalUserId(id)) {
+            showError(getString(R.string.string_login_id_invalid))
             return
         }
         if (password.isEmpty() && !allowEmptyPassword) {
-            showError(R.string.string_login_password_required)
+            showError(getString(R.string.string_login_password_required))
             return
         }
         if (password != repeat) {
-            showError(R.string.string_register_password_mismatch)
+            showError(getString(R.string.string_register_password_mismatch))
             return
         }
 
@@ -82,11 +82,12 @@ class RegisterFragment : Fragment() {
         viewLifecycleOwner.lifecycleScope.launch {
             val user = User(domain = null, id = id)
             if (!DataManager.registerUser(user, password)) {
-                fail(R.string.string_register_failed)
+                fail(getString(R.string.string_register_failed))
                 return@launch
             }
-            if (!DataManager.activateUser(user)) {
-                fail(R.string.string_login_failed)
+            // the account exists now, the login right after it is the same path the login page uses
+            if (DataManager.login(user, password) != null) {
+                fail(getString(R.string.string_login_failed))
                 return@launch
             }
 
@@ -94,13 +95,13 @@ class RegisterFragment : Fragment() {
         }
     }
 
-    private fun fail(message: Int) {
+    private fun fail(message: String) {
         registerButton.isEnabled = true
         showError(message)
     }
 
-    private fun showError(message: Int) {
-        errorText.setText(message)
+    private fun showError(message: String) {
+        errorText.text = message
         errorText.isVisible = true
     }
 

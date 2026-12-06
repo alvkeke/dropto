@@ -56,37 +56,30 @@ class LoginFragment : Fragment() {
     private fun login() {
         val id = userIdInput.text.toString().trim()
         val password = passwordInput.text
-        if (!User.isValidId(id)) {
-            showError(R.string.string_login_id_invalid)
-            return
-        }
 
         passwordInput.hideSoftKeyboard()
         errorText.isVisible = false
         loginButton.isEnabled = false
 
         viewLifecycleOwner.lifecycleScope.launch {
-            val user = User(domain = null, id = id)
-            if (!DataManager.verifyUser(user, password)) {
-                fail(R.string.string_login_wrong_password)
-                return@launch
-            }
-            if (!DataManager.activateUser(user)) {
-                fail(R.string.string_login_failed)
+            // the provider decides whether the id is usable and the credential matches it
+            val error = DataManager.login(User(domain = null, id = id), password)
+            if (error == null) {
+                (activity as? LoginActivity)?.onLoginSucceeded()
                 return@launch
             }
 
-            (activity as? LoginActivity)?.onLoginSucceeded()
+            fail(error)
         }
     }
 
-    private fun fail(message: Int) {
+    private fun fail(message: String) {
         loginButton.isEnabled = true
         showError(message)
     }
 
-    private fun showError(message: Int) {
-        errorText.setText(message)
+    private fun showError(message: String) {
+        errorText.text = message
         errorText.isVisible = true
     }
 

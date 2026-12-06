@@ -4,7 +4,9 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.drawable.Drawable
 import android.util.Log
+import cn.alvkeke.dropto.R
 import cn.alvkeke.dropto.provider.local.LocalProvider
+import cn.alvkeke.dropto.provider.model.LoginResult as ProviderLoginResult
 import cn.alvkeke.dropto.provider.model.UserRecord
 import cn.alvkeke.dropto.runtime.model.Category
 import cn.alvkeke.dropto.runtime.model.NoteItem
@@ -61,6 +63,39 @@ object DataManager {
     private fun userPreference() =
         appContext.getSharedPreferences(PREFERENCE_NAME, Context.MODE_PRIVATE)
 
+    suspend fun login(user: User, credential: String?): String? = withContext(Dispatchers.IO) {
+        // a null domain is an account of this device, server accounts are not implemented yet
+        if (user.hasRemote) {
+            Log.i(TAG, "Unsupported user domain: ${user.domain}")
+            return@withContext appContext.getString(R.string.string_login_failed)
+        }
+
+        when (val result = localProvider.login(user.id, credential)) {
+            is ProviderLoginResult.Success -> {
+                val profile = result.profile
+                user.name = profile?.nickname ?: user.id
+                user.avatar = profile?.avatar
+                if (!saveActiveUser(user)) {
+                    return@withContext appContext.getString(R.string.string_login_failed)
+                }
+
+                currentUser = user
+                currentUserAvator = getUserAvatar(user)
+                Log.i(TAG, "User logged in: ${user.fullUserId}")
+                null
+            }
+
+            ProviderLoginResult.InvalidInput ->
+                appContext.getString(R.string.string_login_id_invalid)
+
+            ProviderLoginResult.InvalidCredentials ->
+                appContext.getString(R.string.string_login_wrong_password)
+
+            ProviderLoginResult.Failure ->
+                appContext.getString(R.string.string_login_failed)
+        }
+    }
+
     suspend fun loadActiveUser(): Boolean = withContext(Dispatchers.IO) {
         val prefs = userPreference()
         val userId = prefs.getString(KEY_USER_ID, null)
@@ -69,41 +104,21 @@ object DataManager {
             return@withContext false
         }
 
-        if (!User.isValidId(userId)) {
-            Log.i(TAG, "Invalid User ID")
-            return@withContext false
-        }
-
         // no domain stored means the account only lives on this device
-        val userDomain = prefs.getString(KEY_USER_DOMAIN, null)
-        val user = User(userDomain, userId)
-        if (user.hasRemote) {
-            Log.i(TAG, "Unsupported user domain: ${user.domain}")
-            return@withContext false
-        }
+        val user = User(prefs.getString(KEY_USER_DOMAIN, null), userId)
+        // no plain text password was kept for a local account, the provider only checks existence
+        if (login(user, null) == null) return@withContext true
 
-        val profile = localProvider.profile(user.id)
-        if (profile == null) {
-            Log.i(TAG, "No such local user: ${user.fullUserId}")
-            return@withContext false
-        }
-        user.name = profile.nickname
-        user.avatar = profile.avatar
-        currentUserAvator = getUserAvatar(user)
-
-        localProvider.openUser(user.domain, user.id)
-        currentUser = user
-        Log.i(TAG, "User logged in: ${user.fullUserId}")
-        true
+        Log.i(TAG, "Failed to restore the active user: ${user.fullUserId}")
+        currentUser = null
+        currentUserAvator = null
+        localProvider.logout()
+        false
     }
 
+    /** @return false when the preference could not be written, the account is not claimed then */
     @SuppressLint("UseKtx")
-    suspend fun activateUser(user: User): Boolean = withContext(Dispatchers.IO) {
-        if (!isLocalUser(user)) {
-            Log.i(TAG, "Unsupported user: ${user.fullUserId}")
-            return@withContext false
-        }
-
+    private fun saveActiveUser(user: User): Boolean {
         // commit, the database path is derived from this record as soon as the login returns
         val editor = userPreference().edit().putString(KEY_USER_ID, user.id)
         if (user.domain == null) {
@@ -111,13 +126,10 @@ object DataManager {
         } else {
             editor.putString(KEY_USER_DOMAIN, user.domain)
         }
-        val saved = editor.commit()
-        if (!saved) {
-            Log.e(TAG, "Failed to save the active user: ${user.fullUserId}")
-            return@withContext false
-        }
 
-        loadActiveUser()
+        val saved = editor.commit()
+        if (!saved) Log.e(TAG, "Failed to save the active user: ${user.fullUserId}")
+        return saved
     }
 
     suspend fun deactivateUser(): Boolean = withContext(Dispatchers.IO) {
@@ -132,7 +144,7 @@ object DataManager {
 
         currentUser = null
         currentUserAvator = null
-        localProvider.closeUser()
+        localProvider.logout()
         Log.i(TAG, "User logged out")
         true
     }
@@ -161,14 +173,12 @@ object DataManager {
         return localProvider.createUser(user.toRecord(), password)
     }
 
-    suspend fun verifyUser(user: User, password: String): Boolean {
-        if (!isLocalUser(user)) return false
-        return localProvider.verifyUser(user.id, password)
-    }
+    /** Exposed for the forms, which want to report an unusable id before asking for a password. */
+    fun isValidLocalUserId(id: String): Boolean = localProvider.isValidUserId(id)
 
-    /** The domain rules of this device, only the local accounts can be activated here. */
+    /** The domain rules of this device, only the local accounts can be registered here. */
     private fun isLocalUser(user: User): Boolean =
-        user.domain == null && User.isValidId(user.id)
+        user.domain == null && localProvider.isValidUserId(user.id)
 
     @JvmStatic
     var categories: ArrayList<Category> = ArrayList()
@@ -211,8 +221,7 @@ object DataManager {
 
     suspend fun migrateLegacyDatabase() = withContext(Dispatchers.IO) {
         // the notes of the old layout only belong to the local user, they land in its database
-        val local = User.LOCAL
-        when (localProvider.migrateLegacy(local.domain, local.id)) {
+        when (localProvider.migrateLegacy(User.LOCAL.id)) {
             LocalProvider.LegacyMigration.NO_LEGACY,
             LocalProvider.LegacyMigration.FAILED -> return@withContext
             LocalProvider.LegacyMigration.ALREADY_MIGRATED,
@@ -225,7 +234,8 @@ object DataManager {
         val created = localProvider.createUser(
             User.LOCAL.toRecord(), User.DEFAULT_LOCAL_USER_PWD
         )
-        if (created) activateUser(User.LOCAL)
+        // the account was just created, checking existence is enough to claim it
+        if (created) login(User.LOCAL, null)
     }
 
     fun legacyDatabaseFile(): File? = localProvider.legacyFile()
