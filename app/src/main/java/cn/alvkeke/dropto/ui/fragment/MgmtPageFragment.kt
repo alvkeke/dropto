@@ -192,7 +192,7 @@ class MgmtPageFragment : Fragment(), FragmentOnBackListener {
         val user = DataManager.currentUser ?: return
         userAvatar.setImageDrawable(DataManager.currentUserAvator)
         userName.text = user.name ?: user.id
-        userId.text = "${user.id}@${user.domain}"
+        userId.text = user.fullUserId
     }
 
     private fun openMgmtPage(fragment: MgmtBottomSheetFragment) {

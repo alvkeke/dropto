@@ -31,8 +31,9 @@ class LocalProvider(context: Context) {
 
     // ----------------------------------------------------------------- files
 
-    fun openUser(fullUserId: String) {
-        userDatabaseFile = databaseFileOf(fullUserId)
+    /** [domain] is null while the account only lives on this device. */
+    fun openUser(domain: String?, userId: String) {
+        userDatabaseFile = databaseFileOf(domain, userId)
     }
 
     fun closeUser() {
@@ -41,8 +42,10 @@ class LocalProvider(context: Context) {
 
     private fun userDatabase(): File = userDatabaseFile ?: error("No active user")
 
-    private fun databaseFileOf(fullUserId: String): File {
-        val dir = File(File(appContext.dataDir, DATABASES_DIR), fullUserId)
+    // databases/<domain>/<id>/data.db, a local account takes LOCAL_DIR_NAME as its domain directory
+    private fun databaseFileOf(domain: String?, userId: String): File {
+        val accountDir = File(File(appContext.dataDir, DATABASES_DIR), domain ?: LOCAL_DIR_NAME)
+        val dir = File(accountDir, userId)
         if (!dir.isDirectory) dir.mkdirs()
         return File(dir, DATABASE_NAME)
     }
@@ -203,12 +206,13 @@ class LocalProvider(context: Context) {
     fun exportFile(): File = prepareExport(userDatabase())
 
     /**
-     * Copy the database of the layout used before users existed into the database of
-     * [targetFullUserId]. The old file is kept, a failed copy leaves no half written file behind.
+     * Copy the database of the layout used before users existed into the database of the account
+     * described by [domain] and [userId]. The old file is kept, a failed copy leaves no half
+     * written file behind.
      */
-    fun migrateLegacy(targetFullUserId: String): LegacyMigration {
+    fun migrateLegacy(domain: String?, userId: String): LegacyMigration {
         val oldDb = legacyFile() ?: return LegacyMigration.NO_LEGACY
-        val target = databaseFileOf(targetFullUserId)
+        val target = databaseFileOf(domain, userId)
         if (target.isFile) {
             Log.i(TAG, "Database of the target user already exists, nothing to migrate")
             return LegacyMigration.ALREADY_MIGRATED
@@ -278,6 +282,9 @@ class LocalProvider(context: Context) {
 
         private const val DATABASES_DIR = "databases"
         private const val DATABASE_NAME = "data.db"
+
+        // an account without a domain still needs a directory, this is the placeholder for it
+        private const val LOCAL_DIR_NAME = "@"
 
         // the layout used before users existed
         private const val LEGACY_DATABASE_NAME = "note.db"

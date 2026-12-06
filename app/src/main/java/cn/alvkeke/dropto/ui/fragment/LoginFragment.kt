@@ -66,7 +66,7 @@ class LoginFragment : Fragment() {
         loginButton.isEnabled = false
 
         viewLifecycleOwner.lifecycleScope.launch {
-            val user = User(User.LOCAL_DOMAIN, id)
+            val user = User(domain = null, id = id)
             if (!DataManager.verifyUser(user, password)) {
                 fail(R.string.string_login_wrong_password)
                 return@launch

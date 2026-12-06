@@ -55,7 +55,7 @@ class UserProfileFragment : MgmtBottomSheetFragment(), FragmentOnBackListener {
 
         nameInput.setText(user.name)
         nameInput.doAfterTextChanged { nameInput.error = null }
-        userIdText.text = "${user.id}@${user.domain}"
+        userIdText.text = user.fullUserId
 
         saveButton.setOnClickListener {
             val name = nameInput.text.toString().trim()

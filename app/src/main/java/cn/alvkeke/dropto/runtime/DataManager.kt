@@ -47,15 +47,11 @@ object DataManager {
         private set
 
     private suspend fun getUserAvatar(user: User): Drawable? = withContext(Dispatchers.IO) {
-        when (user.domain) {
-            User.LOCAL_DOMAIN -> {
-                appContext.applicationInfo.loadIcon(appContext.packageManager)
-            }
-            else -> {
-                Log.i(TAG, "Unsupported user domain: ${user.domain}")
-                null
-            }
+        if (user.hasRemote) {
+            Log.i(TAG, "Unsupported user domain: ${user.domain}")
+            return@withContext null
         }
+        appContext.applicationInfo.loadIcon(appContext.packageManager)
     }
 
     private const val PREFERENCE_NAME = "active_user"
@@ -68,8 +64,7 @@ object DataManager {
     suspend fun loadActiveUser(): Boolean = withContext(Dispatchers.IO) {
         val prefs = userPreference()
         val userId = prefs.getString(KEY_USER_ID, null)
-        val userDomain = prefs.getString(KEY_USER_DOMAIN, null)
-        if (userDomain == null || userId == null) {
+        if (userId == null) {
             Log.i(TAG, "No active user saved in the preference")
             return@withContext false
         }
@@ -79,25 +74,24 @@ object DataManager {
             return@withContext false
         }
 
+        // no domain stored means the account only lives on this device
+        val userDomain = prefs.getString(KEY_USER_DOMAIN, null)
         val user = User(userDomain, userId)
-        when (user.domain) {
-            User.LOCAL_DOMAIN -> {
-                val profile = localProvider.profile(user.id)
-                if (profile == null) {
-                    Log.i(TAG, "No such local user: ${user.fullUserId}")
-                    return@withContext false
-                }
-                user.name = profile.nickname
-                user.avatar = profile.avatar
-                currentUserAvator = getUserAvatar(user)
-            }
-            else -> {
-                Log.i(TAG, "Unsupported user domain: ${user.domain}")
-                return@withContext false
-            }
+        if (user.hasRemote) {
+            Log.i(TAG, "Unsupported user domain: ${user.domain}")
+            return@withContext false
         }
 
-        localProvider.openUser(user.fullUserId)
+        val profile = localProvider.profile(user.id)
+        if (profile == null) {
+            Log.i(TAG, "No such local user: ${user.fullUserId}")
+            return@withContext false
+        }
+        user.name = profile.nickname
+        user.avatar = profile.avatar
+        currentUserAvator = getUserAvatar(user)
+
+        localProvider.openUser(user.domain, user.id)
         currentUser = user
         Log.i(TAG, "User logged in: ${user.fullUserId}")
         true
@@ -111,10 +105,13 @@ object DataManager {
         }
 
         // commit, the database path is derived from this record as soon as the login returns
-        val saved = userPreference().edit()
-            .putString(KEY_USER_DOMAIN, user.domain)
-            .putString(KEY_USER_ID, user.id)
-            .commit()
+        val editor = userPreference().edit().putString(KEY_USER_ID, user.id)
+        if (user.domain == null) {
+            editor.remove(KEY_USER_DOMAIN)
+        } else {
+            editor.putString(KEY_USER_DOMAIN, user.domain)
+        }
+        val saved = editor.commit()
         if (!saved) {
             Log.e(TAG, "Failed to save the active user: ${user.fullUserId}")
             return@withContext false
@@ -171,7 +168,7 @@ object DataManager {
 
     /** The domain rules of this device, only the local accounts can be activated here. */
     private fun isLocalUser(user: User): Boolean =
-        user.domain == User.LOCAL_DOMAIN && User.isValidId(user.id)
+        user.domain == null && User.isValidId(user.id)
 
     @JvmStatic
     var categories: ArrayList<Category> = ArrayList()
@@ -214,7 +211,8 @@ object DataManager {
 
     suspend fun migrateLegacyDatabase() = withContext(Dispatchers.IO) {
         // the notes of the old layout only belong to the local user, they land in its database
-        when (localProvider.migrateLegacy(User.LOCAL.fullUserId)) {
+        val local = User.LOCAL
+        when (localProvider.migrateLegacy(local.domain, local.id)) {
             LocalProvider.LegacyMigration.NO_LEGACY,
             LocalProvider.LegacyMigration.FAILED -> return@withContext
             LocalProvider.LegacyMigration.ALREADY_MIGRATED,

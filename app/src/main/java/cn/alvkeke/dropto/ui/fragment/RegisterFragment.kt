@@ -80,7 +80,7 @@ class RegisterFragment : Fragment() {
         registerButton.isEnabled = false
 
         viewLifecycleOwner.lifecycleScope.launch {
-            val user = User(User.LOCAL_DOMAIN, id)
+            val user = User(domain = null, id = id)
             if (!DataManager.registerUser(user, password)) {
                 fail(R.string.string_register_failed)
                 return@launch
