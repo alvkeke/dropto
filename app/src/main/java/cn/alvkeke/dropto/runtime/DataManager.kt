@@ -4,11 +4,11 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.drawable.Drawable
 import android.util.Log
-import cn.alvkeke.dropto.R
 import cn.alvkeke.dropto.datasource.local.LocalDataSource
-import cn.alvkeke.dropto.datasource.model.LoginResult
+import cn.alvkeke.dropto.datasource.model.LoginResult as DataSourceLoginResult
 import cn.alvkeke.dropto.datasource.model.UserRecord
 import cn.alvkeke.dropto.runtime.model.Category
+import cn.alvkeke.dropto.runtime.model.LoginResult
 import cn.alvkeke.dropto.runtime.model.NoteItem
 import cn.alvkeke.dropto.runtime.model.User
 import cn.alvkeke.dropto.service.CoreService
@@ -63,42 +63,35 @@ object DataManager {
     private fun userPreference() =
         appContext.getSharedPreferences(PREFERENCE_NAME, Context.MODE_PRIVATE)
 
-    suspend fun login(user: User, credential: String?): String? = withContext(Dispatchers.IO) {
+    suspend fun login(user: User, credential: String?): LoginResult = withContext(Dispatchers.IO) {
         // a null domain is an account of this device, server accounts are not implemented yet
         if (user.hasRemote) {
             Log.i(TAG, "Unsupported user domain: ${user.domain}")
-            return@withContext appContext.getString(R.string.string_login_failed)
+            return@withContext LoginResult.FAILED
         }
 
         when (val result = localDataSource.login(user.id, credential)) {
-            is LoginResult.Success -> {
+            is DataSourceLoginResult.Success -> {
                 val profile = result.profile
                 user.name = profile?.nickname ?: user.id
                 user.avatar = profile?.avatar
-                if (!saveActiveUser(user, credential)) {
-                    return@withContext appContext.getString(R.string.string_login_failed)
-                }
+                if (!saveActiveUser(user, credential)) return@withContext LoginResult.FAILED
 
                 currentUser = user
                 currentUserAvator = getUserAvatar(user)
                 Log.i(TAG, "User logged in: ${user.fullUserId}")
-                null
+                LoginResult.SUCCESS
             }
 
-            LoginResult.InvalidInput ->
-                appContext.getString(R.string.string_login_id_invalid)
-
-            LoginResult.InvalidCredentials ->
-                appContext.getString(R.string.string_login_wrong_password)
-
-            LoginResult.Failure ->
-                appContext.getString(R.string.string_login_failed)
+            DataSourceLoginResult.InvalidInput -> LoginResult.INVALID_INPUT
+            DataSourceLoginResult.InvalidCredentials -> LoginResult.INVALID_CREDENTIALS
+            DataSourceLoginResult.Failure -> LoginResult.FAILED
         }
     }
 
     suspend fun tryLoginActiveUser(): Boolean = withContext(Dispatchers.IO) {
         val user = loadActiveUser() ?: return@withContext false
-        login(user, loadActiveCredential()) == null
+        login(user, loadActiveCredential()) == LoginResult.SUCCESS
     }
 
     private suspend fun loadActiveUser(): User? = withContext(Dispatchers.IO) {

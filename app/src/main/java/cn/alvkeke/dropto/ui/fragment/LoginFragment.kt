@@ -11,6 +11,7 @@ import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import cn.alvkeke.dropto.R
+import cn.alvkeke.dropto.runtime.model.LoginResult
 import cn.alvkeke.dropto.runtime.model.User
 import cn.alvkeke.dropto.runtime.DataManager
 import cn.alvkeke.dropto.ui.activity.LoginActivity
@@ -63,23 +64,22 @@ class LoginFragment : Fragment() {
 
         viewLifecycleOwner.lifecycleScope.launch {
             // the data source decides whether the id is usable and the credential matches it
-            val error = DataManager.login(User(domain = null, id = id), password)
-            if (error == null) {
-                (activity as? LoginActivity)?.onLoginSucceeded()
-                return@launch
+            when (DataManager.login(User(domain = null, id = id), password)) {
+                LoginResult.SUCCESS -> (activity as? LoginActivity)?.onLoginSucceeded()
+                LoginResult.INVALID_INPUT -> fail(R.string.string_login_id_invalid)
+                LoginResult.INVALID_CREDENTIALS -> fail(R.string.string_login_wrong_password)
+                LoginResult.FAILED -> fail(R.string.string_login_failed)
             }
-
-            fail(error)
         }
     }
 
-    private fun fail(message: String) {
+    private fun fail(message: Int) {
         loginButton.isEnabled = true
         showError(message)
     }
 
-    private fun showError(message: String) {
-        errorText.text = message
+    private fun showError(message: Int) {
+        errorText.setText(message)
         errorText.isVisible = true
     }
 

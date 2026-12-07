@@ -11,6 +11,7 @@ import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.lifecycleScope
 import cn.alvkeke.dropto.R
+import cn.alvkeke.dropto.runtime.model.LoginResult
 import cn.alvkeke.dropto.runtime.model.User
 import cn.alvkeke.dropto.runtime.DataManager
 import cn.alvkeke.dropto.ui.activity.LoginActivity
@@ -63,15 +64,15 @@ class RegisterFragment : Fragment() {
         val password = passwordInput.text
         val repeat = passwordRepeatInput.text
         if (!DataManager.isValidLocalUserId(id)) {
-            showError(getString(R.string.string_login_id_invalid))
+            showError(R.string.string_login_id_invalid)
             return
         }
         if (password.isEmpty() && !allowEmptyPassword) {
-            showError(getString(R.string.string_login_password_required))
+            showError(R.string.string_login_password_required)
             return
         }
         if (password != repeat) {
-            showError(getString(R.string.string_register_password_mismatch))
+            showError(R.string.string_register_password_mismatch)
             return
         }
 
@@ -82,12 +83,12 @@ class RegisterFragment : Fragment() {
         viewLifecycleOwner.lifecycleScope.launch {
             val user = User(domain = null, id = id)
             if (!DataManager.registerUser(user, password)) {
-                fail(getString(R.string.string_register_failed))
+                fail(R.string.string_register_failed)
                 return@launch
             }
             // the account exists now, the login right after it is the same path the login page uses
-            if (DataManager.login(user, password) != null) {
-                fail(getString(R.string.string_login_failed))
+            if (DataManager.login(user, password) != LoginResult.SUCCESS) {
+                fail(R.string.string_login_failed)
                 return@launch
             }
 
@@ -95,13 +96,13 @@ class RegisterFragment : Fragment() {
         }
     }
 
-    private fun fail(message: String) {
+    private fun fail(message: Int) {
         registerButton.isEnabled = true
         showError(message)
     }
 
-    private fun showError(message: String) {
-        errorText.text = message
+    private fun showError(message: Int) {
+        errorText.setText(message)
         errorText.isVisible = true
     }
 
