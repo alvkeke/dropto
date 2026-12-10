@@ -54,10 +54,47 @@
             android:gravity="center_vertical"
             android:paddingStart="16dp"
             android:paddingEnd="16dp"
+            app:drawableEndCompat="@drawable/icon_common_more"
+            app:drawableTint="@color/color_text_sub"
+            android:drawablePadding="8dp"
+            android:clickable="true"
+            android:focusable="true"
             android:importantForAutofill="no"
             android:layout_marginTop="8dp"
             android:layout_width="match_parent"
             android:layout_height="@dimen/capsule_size" />
+
+        <TextView
+            android:id="@+id/login_server_address_label"
+            android:text="@string/string_login_server_address"
+            android:textSize="12sp"
+            android:textColor="@color/color_text_sub"
+            android:visibility="gone"
+            android:layout_marginTop="16dp"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content" />
+
+        <EditText
+            android:id="@+id/login_server_address"
+            android:hint="@string/hint_login_server_address"
+            android:textSize="16sp"
+            android:textColor="@color/color_text_main"
+            android:textColorHint="@color/color_text_sub"
+            android:background="@drawable/bg_solid_control"
+            android:inputType="textUri"
+            android:digits="@string/string_server_address_digits"
+            android:gravity="center_vertical"
+            android:maxLength="64"
+            android:maxLines="1"
+            android:imeOptions="actionNext"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
+            android:importantForAutofill="no"
+            android:visibility="gone"
+            android:layout_marginTop="8dp"
+            android:layout_width="match_parent"
+            android:layout_height="@dimen/capsule_size"
+            tools:ignore="TextFields" />
 
         <TextView
             android:id="@+id/login_user_id_label"

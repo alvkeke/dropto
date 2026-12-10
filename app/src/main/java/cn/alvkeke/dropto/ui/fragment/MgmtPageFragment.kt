@@ -190,7 +190,6 @@ class MgmtPageFragment : Fragment(), FragmentOnBackListener {
 
     private fun bindActiveUser() {
         val user = DataManager.currentUser ?: return
-        userAvatar.setImageDrawable(DataManager.currentUserAvator)
         userName.text = user.name ?: user.id
         userId.text = user.fullUserId
     }

@@ -69,9 +69,17 @@
     <string name="string_login_subtitle">Sign in with your local user</string>
     <string name="string_login_domain">Domain</string>
     <string name="string_login_domain_local">local</string>
+    <string name="string_login_domain_server">server</string>
+    <string name="string_login_subtitle_server">Sign in to your DropTo server</string>
+    <string name="string_login_server_address">Server address</string>
+    <string name="hint_login_server_address">host:port</string>
+    <string name="string_server_address_digits" translatable="false">abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.-:</string>
+    <string name="string_server_username_digits" translatable="false">abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_.-@</string>
     <string name="hint_login_user_id">User ID</string>
     <string name="string_user_id_digits" translatable="false">abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_</string>
     <string name="string_login">Login</string>
+    <string name="string_login_account_invalid">Check the server address and the user name</string>
+    <string name="string_login_server_unreachable">Cannot reach the server</string>
     <string name="string_login_id_invalid">Invalid user ID, use \"user\" or 6–10 letters, digits or underscore</string>
     <string name="string_login_failed">Failed to sign in with this user</string>
     <string name="string_login_create_user">Create a new user</string>

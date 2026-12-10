@@ -66,7 +66,7 @@ internal fun NoteItem.toRecord(): NoteRecord = NoteRecord(
 internal fun User.toRecord(): UserRecord = UserRecord(
     userId = id,
     nickname = name,
-    avatar = avatar,
+    avatar = null,
 )
 
 private fun categoryType(ordinal: Int): Category.Type {

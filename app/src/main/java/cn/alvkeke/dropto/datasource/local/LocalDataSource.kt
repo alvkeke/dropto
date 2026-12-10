@@ -5,6 +5,7 @@ import android.database.sqlite.SQLiteDatabase
 import android.util.Log
 import androidx.core.database.sqlite.transaction
 import cn.alvkeke.dropto.datasource.model.CategoryRecord
+import cn.alvkeke.dropto.datasource.model.LegacyMigration
 import cn.alvkeke.dropto.datasource.model.LoginResult
 import cn.alvkeke.dropto.datasource.model.NoteRecord
 import cn.alvkeke.dropto.datasource.model.UserRecord
@@ -34,6 +35,10 @@ class LocalDataSource(context: Context) {
 
     fun logout() {
         userDatabaseFile = null
+    }
+
+    fun bindAccountForRemote(domain: String, userId: String) {
+        userDatabaseFile = databaseFileOf(domain, userId)
     }
 
     private fun userDatabase(): File = userDatabaseFile ?: error("No active user")
@@ -287,13 +292,6 @@ class LocalDataSource(context: Context) {
             Log.e(TAG, "Failed to checkpoint database ${file.name}: $e")
         }
         return file
-    }
-
-    enum class LegacyMigration {
-        NO_LEGACY,
-        ALREADY_MIGRATED,
-        COPIED,
-        FAILED,
     }
 
     companion object {

@@ -8,5 +8,6 @@ enum class LoginResult {
     SUCCESS,
     INVALID_INPUT,
     INVALID_CREDENTIALS,
+    UNREACHABLE,
     FAILED,
 }

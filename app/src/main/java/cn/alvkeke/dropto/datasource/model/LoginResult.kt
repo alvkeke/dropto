@@ -15,6 +15,9 @@ sealed interface LoginResult {
     /** No such account, or the credential does not match it, the two are not told apart. */
     data object InvalidCredentials : LoginResult
 
+    /** The source could not be reached, e.g. a server that is down or an address that is wrong. */
+    data object Unreachable : LoginResult
+
     /** The source could not answer, e.g. the account database could not be read. */
     data object Failure : LoginResult
 }

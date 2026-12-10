@@ -4,8 +4,7 @@ data class User(
     /** null while the account only lives on this device, the address of a server otherwise. */
     val domain: String?,
     val id: String,
-    var name: String? = null,
-    var avatar: String? = null,
+    val name: String? = null,
 ) {
 
     val hasRemote: Boolean get() = domain != null
