@@ -9,4 +9,6 @@ data class CategoryRecord(
     val title: String,
     val type: Int,
     val previewText: String?,
+    /** Whether a remote server has confirmed this record, meaningless for a device only account. */
+    val synced: Boolean = false,
 )

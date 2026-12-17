@@ -7,11 +7,13 @@ import android.database.sqlite.SQLiteException
 import android.util.Base64
 import android.util.Log
 import androidx.core.database.sqlite.transaction
+import cn.alvkeke.dropto.datasource.local.DataBaseHelper.Companion.CATEGORY_COLUMN_FLAGS
 import cn.alvkeke.dropto.datasource.local.DataBaseHelper.Companion.CATEGORY_COLUMN_ID
 import cn.alvkeke.dropto.datasource.local.DataBaseHelper.Companion.CATEGORY_COLUMN_NAME
 import cn.alvkeke.dropto.datasource.local.DataBaseHelper.Companion.CATEGORY_COLUMN_PREVIEW
 import cn.alvkeke.dropto.datasource.local.DataBaseHelper.Companion.CATEGORY_COLUMN_SEQUENCE
 import cn.alvkeke.dropto.datasource.local.DataBaseHelper.Companion.CATEGORY_COLUMN_TYPE
+import cn.alvkeke.dropto.datasource.local.DataBaseHelper.Companion.CATEGORY_FLAG_IS_SYNCED
 import cn.alvkeke.dropto.datasource.local.DataBaseHelper.Companion.NOTE_ATTACHMENT_PREFIX_FILE
 import cn.alvkeke.dropto.datasource.local.DataBaseHelper.Companion.NOTE_ATTACHMENT_PREFIX_IMAGE
 import cn.alvkeke.dropto.datasource.local.DataBaseHelper.Companion.NOTE_COLUMN_ATTACHMENT_INFO
@@ -44,33 +46,27 @@ private const val NOTE_WHERE_CLAUSE_ID: String = "$NOTE_COLUMN_ID = ?"
 private const val NOTE_WHERE_CLAUSE_CATE_ID: String = "$NOTE_COLUMN_CATE_ID = ?"
 
 @Throws(SQLiteException::class)
-fun SQLiteDatabase.insertCategory(id: Long, title: String, type: Int, preview: String?): Long {
+fun SQLiteDatabase.insertCategory(
+    id: Long, title: String, type: Int, preview: String?, flags: Long
+): Long {
     val values = ContentValues()
     values.put(CATEGORY_COLUMN_ID, id)
     values.put(CATEGORY_COLUMN_NAME, title)
     values.put(CATEGORY_COLUMN_TYPE, type)
     values.put(CATEGORY_COLUMN_PREVIEW, preview)
-
-    return this.insertOrThrow(TABLE_CATEGORY, null, values)
-}
-
-@Throws(SQLiteException::class)
-fun SQLiteDatabase.insertCategory(title: String, type: Int, preview: String?): Long {
-    val values = ContentValues()
-    values.put(CATEGORY_COLUMN_NAME, title)
-    values.put(CATEGORY_COLUMN_TYPE, type)
-    values.put(CATEGORY_COLUMN_PREVIEW, preview)
+    values.put(CATEGORY_COLUMN_FLAGS, flags)
 
     return this.insertOrThrow(TABLE_CATEGORY, null, values)
 }
 
 @Throws(SQLiteException::class)
 fun SQLiteDatabase.insertCategory(c: CategoryRecord): Long {
-    val id: Long = if (c.id == ID_NOT_ASSIGNED) {
-        insertCategory(c.title, c.type, c.previewText)
-    } else {
-        insertCategory(c.id, c.title, c.type, c.previewText)
+    if (c.id == ID_NOT_ASSIGNED) {
+        // the id comes from the caller so every store, the server included, keeps the same one
+        Log.e(TAG, "Refuse to insert a category without an id")
+        return ID_NOT_ASSIGNED
     }
+    val id = insertCategory(c.id, c.title, c.type, c.previewText, c.generateFlags())
     if (id < 0) {
         Log.e(TAG, "Failed to insert category")
     }
@@ -82,11 +78,14 @@ fun SQLiteDatabase.deleteCategory(id: Long): Int {
     return this.delete(TABLE_CATEGORY, CATEGORY_WHERE_CLAUSE_ID, args)
 }
 
-fun SQLiteDatabase.updateCategory(id: Long, title: String?, type: Int, previewText: String?): Int {
+fun SQLiteDatabase.updateCategory(
+    id: Long, title: String?, type: Int, previewText: String?, flags: Long
+): Int {
     val values = ContentValues()
     values.put(CATEGORY_COLUMN_NAME, title)
     values.put(CATEGORY_COLUMN_TYPE, type)
     values.put(CATEGORY_COLUMN_PREVIEW, previewText)
+    values.put(CATEGORY_COLUMN_FLAGS, flags)
     val args = arrayOf(id.toString())
     return this.update(TABLE_CATEGORY, values, CATEGORY_WHERE_CLAUSE_ID, args)
 }
@@ -94,8 +93,54 @@ fun SQLiteDatabase.updateCategory(id: Long, title: String?, type: Int, previewTe
 fun SQLiteDatabase.updateCategory(category: CategoryRecord): Int {
     return updateCategory(
         category.id, category.title,
-        category.type, category.previewText
+        category.type, category.previewText, category.generateFlags()
     )
+}
+
+private val categoryQueryFlagsColumn: Array<String> = arrayOf(CATEGORY_COLUMN_FLAGS)
+private fun SQLiteDatabase.queryCategoryFlags(id: Long): Long? {
+    val args = arrayOf(id.toString())
+    val cursor = this.query(
+        TABLE_CATEGORY, categoryQueryFlagsColumn,
+        CATEGORY_WHERE_CLAUSE_ID, args,
+        null, null, null
+    )
+    if (cursor.moveToFirst()) {
+        val idx = cursor.getColumnIndex(CATEGORY_COLUMN_FLAGS)
+        if (idx == -1) {
+            Log.e(TAG, "invalid idx for category flags")
+            cursor.close()
+            return null
+        }
+        val flags = cursor.getLong(idx)
+        cursor.close()
+        return flags
+    }
+    Log.e(TAG, "no category found with id: $id")
+    cursor.close()
+    return null
+}
+
+/** Mark a stored category as confirmed (or not) by the server. */
+fun SQLiteDatabase.setCategorySynced(id: Long, synced: Boolean): Int {
+    val flags = queryCategoryFlags(id) ?: return -1
+    val newFlags = if (synced) {
+        flags.set(CATEGORY_FLAG_IS_SYNCED)
+    } else {
+        flags.reset(CATEGORY_FLAG_IS_SYNCED)
+    }
+    val values = ContentValues()
+    values.put(CATEGORY_COLUMN_FLAGS, newFlags)
+    val args = arrayOf(id.toString())
+    return this.update(TABLE_CATEGORY, values, CATEGORY_WHERE_CLAUSE_ID, args)
+}
+
+/** Move a just created category to another id, the caller does this before the row is visible. */
+fun SQLiteDatabase.rekeyCategory(oldId: Long, newId: Long): Int {
+    val values = ContentValues()
+    values.put(CATEGORY_COLUMN_ID, newId)
+    val args = arrayOf(oldId.toString())
+    return this.update(TABLE_CATEGORY, values, CATEGORY_WHERE_CLAUSE_ID, args)
 }
 
 @JvmOverloads
@@ -153,8 +198,15 @@ fun SQLiteDatabase.queryCategory(
             continue
         }
         val typeNum = cursor.getInt(idx)
+        idx = cursor.getColumnIndex(CATEGORY_COLUMN_FLAGS)
+        if (idx == -1) {
+            Log.e(TAG, "invalid idx")
+            continue
+        }
+        val flags = cursor.getLong(idx)
+        val synced = flags.isSet(CATEGORY_FLAG_IS_SYNCED)
 
-        val c = CategoryRecord(id, name, typeNum, preview)
+        val c = CategoryRecord(id, name, typeNum, preview, synced)
         categories.add(c)
         cb?.onIterate(c)
     }
@@ -260,6 +312,12 @@ private fun NoteRecord.generateFlags(): Long {
     if (edited) flags = flags.set(NOTE_FLAG_IS_EDITED)
     if (synced) flags = flags.set(NOTE_FLAG_IS_SYNCED)
     if (forceNewGroup) flags = flags.set(NOTE_FLAG_FORCE_NEW_GROUP)
+    return flags
+}
+
+private fun CategoryRecord.generateFlags(): Long {
+    var flags = 0L
+    if (synced) flags = flags.set(CATEGORY_FLAG_IS_SYNCED)
     return flags
 }
 

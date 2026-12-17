@@ -1,6 +1,7 @@
 package cn.alvkeke.dropto.datasource.remote
 
 import android.util.Log
+import cn.alvkeke.dropto.datasource.model.CategoryRecord
 import cn.alvkeke.dropto.datasource.model.LoginResult
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -14,10 +15,28 @@ import java.util.concurrent.TimeUnit
 
 class RemoteDataSource {
 
-    private data class Session(val id: String, val expiresAt: Long)
+    /** The outcome of pushing a record to the server. */
+    enum class PushResult {
+        SUCCESS,
+
+        /** The id is already used by another record, the caller has to pick a new one. */
+        CONFLICT,
+
+        FAILED,
+    }
+
+    private data class Session(val id: String, val expiresAt: Long, val address: String)
+
+    internal sealed interface Response {
+        data class Ok(val data: JSONObject) : Response
+        data class Failed(val status: Int, val error: String? = null) : Response
+        data object Unauthorized : Response
+    }
 
     private var session: Session? = null
     private var sessionAccount: String? = null
+
+    private val categoryApi: RemoteCategoryApi by lazy { RemoteCategoryApi(::post) }
 
     suspend fun login(address: String, username: String, credential: String?): LoginResult {
         if (!isValidAddress(address) || !isValidUsername(username)) {
@@ -38,6 +57,74 @@ class RemoteDataSource {
         sessionAccount = null
     }
 
+    /**
+     * Push a category that already exists on this device. The id is chosen on the client and the
+     * server only validates it, it never hands a different one back.
+     */
+    suspend fun insertCategory(record: CategoryRecord, flags: Long = 0L): PushResult =
+        categoryApi.create(record, flags)
+
+    /**
+     * Template for the remaining remote calls: POST [payload] to [path] with the current session.
+     * Only HTTP 401 uses the status code; every other answer is a JSON envelope with `success`
+     * and either `data` or `error`.
+     */
+    private suspend fun post(path: String, payload: JSONObject): Response =
+        withContext(Dispatchers.IO) {
+            val current = session
+            if (current == null || current.expiresAt <= nowSeconds()) {
+                Log.i(TAG, "No valid session to call $path")
+                return@withContext Response.Unauthorized
+            }
+
+            val request = try {
+                Request.Builder()
+                    .url(requestUrl(current.address, path))
+                    .addHeader(SESSION_HEADER, current.id)
+                    .post(payload.toString().toRequestBody(JSON))
+                    .build()
+            } catch (e: IllegalArgumentException) {
+                Log.e(TAG, "Invalid server address ${current.address}: $e")
+                return@withContext Response.Failed(0, e.message)
+            }
+
+            try {
+                client.newCall(request).execute().use { response ->
+                    if (response.code == 401) {
+                        // the server does not know this session anymore, a new login is needed
+                        session = null
+                        sessionAccount = null
+                        return@use Response.Unauthorized
+                    }
+
+                    val body = response.body?.string().orEmpty()
+                    val json = try {
+                        JSONObject(body)
+                    } catch (e: Exception) {
+                        Log.e(TAG, "Unexpected response for $path (HTTP ${response.code}): $body")
+                        return@use Response.Failed(response.code, body)
+                    }
+
+                    if (!response.isSuccessful || !json.optBoolean("success")) {
+                        val error = json.optString("error").ifEmpty { body }
+                        Log.e(TAG, "Server rejected $path (HTTP ${response.code}): $error")
+                        return@use Response.Failed(response.code, error)
+                    }
+
+                    val data = json.optJSONObject("data")
+                    if (data == null) {
+                        Log.e(TAG, "Unexpected response for $path: $body")
+                        Response.Failed(response.code, "missing data")
+                    } else {
+                        Response.Ok(data)
+                    }
+                }
+            } catch (e: IOException) {
+                Log.e(TAG, "Failed to reach the server for $path: $e")
+                Response.Failed(0, e.message)
+            }
+        }
+
     private suspend fun requestLogin(
         address: String, username: String, password: String
     ): LoginResult = withContext(Dispatchers.IO) {
@@ -48,7 +135,7 @@ class RemoteDataSource {
 
         val request = try {
             Request.Builder()
-                .url(loginUrl(address))
+                .url(requestUrl(address, LOGIN_PATH))
                 .post(payload.toRequestBody(JSON))
                 .build()
         } catch (e: IllegalArgumentException) {
@@ -77,7 +164,7 @@ class RemoteDataSource {
     }
 
     private fun acceptSession(address: String, username: String, body: String): LoginResult {
-        val accepted = parseSession(body)
+        val accepted = parseSession(body, address)
         if (accepted == null) {
             Log.e(TAG, "Unexpected login response from $address")
             return LoginResult.Failure
@@ -91,7 +178,7 @@ class RemoteDataSource {
     private fun hasValidSession(address: String, username: String): Boolean {
         val current = session ?: return false
         if (sessionAccount != accountOf(address, username)) return false
-        if (current.expiresAt > System.currentTimeMillis() / 1000) return true
+        if (current.expiresAt > nowSeconds()) return true
 
         Log.i(TAG, "The session ${current.id} of $username@$address expired")
         return false
@@ -99,9 +186,9 @@ class RemoteDataSource {
 
     private fun accountOf(address: String, username: String): String = "$address/$username"
 
-    private fun parseSession(body: String): Session? = try {
+    private fun parseSession(body: String, address: String): Session? = try {
         val data = JSONObject(body).getJSONObject("data")
-        Session(data.getString("session_id"), data.getLong("expires_at"))
+        Session(data.getString("session_id"), data.getLong("expires_at"), address)
     } catch (e: Exception) {
         Log.e(TAG, "Unexpected login response: $e")
         null
@@ -113,7 +200,10 @@ class RemoteDataSource {
         body
     }
 
-    private fun loginUrl(address: String): String = "$SCHEME${address.trimEnd('/')}$LOGIN_PATH"
+    private fun requestUrl(address: String, path: String): String =
+        "$SCHEME${address.trimEnd('/')}$path"
+
+    private fun nowSeconds(): Long = System.currentTimeMillis() / 1000
 
     companion object {
         private const val TAG = "RemoteDataSource"
@@ -121,6 +211,7 @@ class RemoteDataSource {
         // dropto_server has no TLS support, the scheme is fixed here instead of being user input
         private const val SCHEME = "http://"
         private const val LOGIN_PATH = "/api/auth/login"
+        private const val SESSION_HEADER = "x-session-id"
         private const val MAX_USERNAME_LENGTH = 64
 
         // `host` or `host:port`, the address becomes a part of the folder holding the account data

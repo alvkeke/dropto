@@ -165,8 +165,18 @@ class LocalDataSource(context: Context) {
         return records
     }
 
-    /** @return the id assigned by the database */
+    /** @return the id of the new row, [record] must already carry it */
     fun insertCategory(record: CategoryRecord): Long = write { db -> db.insertCategory(record) }
+
+    /** @return the number of affected rows */
+    fun setCategorySynced(id: Long, synced: Boolean): Int = write { db ->
+        db.setCategorySynced(id, synced)
+    }
+
+    /** @return true when the category was moved to [newId] */
+    fun rekeyCategory(oldId: Long, newId: Long): Boolean = write { db ->
+        db.rekeyCategory(oldId, newId) > 0
+    }
 
     /** @return the number of affected rows */
     fun updateCategory(record: CategoryRecord): Int = write { db -> db.updateCategory(record) }

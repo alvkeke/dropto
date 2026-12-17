@@ -16,7 +16,7 @@ class DataBaseHelper(context: Context, databaseFile: File) :
     companion object {
         const val TAG = "DataBaseHelper"
 
-        private const val DATABASE_VERSION = 5
+        private const val DATABASE_VERSION = 6
 
         const val TABLE_CATEGORY = "category"
         const val CATEGORY_COLUMN_ID = "_id"
@@ -29,6 +29,9 @@ class DataBaseHelper(context: Context, databaseFile: File) :
         const val CATEGORY_COLUMN_TYPE_TYPE = "INTEGER"
         const val CATEGORY_COLUMN_SEQUENCE = "sequence"
         const val CATEGORY_COLUMN_SEQUENCE_TYPE = "INTEGER DEFAULT 0"
+        const val CATEGORY_COLUMN_FLAGS = "flags"
+        const val CATEGORY_COLUMN_FLAGS_TYPE = "INTEGER DEFAULT 0"
+        const val CATEGORY_FLAG_IS_SYNCED: Long = 1 shl 0
 
         const val TABLE_NOTE = "note"
         const val NOTE_COLUMN_ID = "_id"
@@ -74,24 +77,14 @@ class DataBaseHelper(context: Context, databaseFile: File) :
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        when (oldVersion) {
-            1 -> {
-                upgradeV1ToV2(db)
-                upgradeV2ToV3(db)
-                upgradeV3ToV4(db)
-                upgradeV4ToV5(db)
-            }
-            2 -> {
-                upgradeV2ToV3(db)
-                upgradeV3ToV4(db)
-                upgradeV4ToV5(db)
-            }
-            3 -> {
-                upgradeV3ToV4(db)
-                upgradeV4ToV5(db)
-            }
-            4 -> {
-                upgradeV4ToV5(db)
+        for (version in oldVersion until newVersion) {
+            when (version) {
+                1 -> upgradeV1ToV2(db)
+                2 -> upgradeV2ToV3(db)
+                3 -> upgradeV3ToV4(db)
+                4 -> upgradeV4ToV5(db)
+                5 -> upgradeV5ToV6(db)
+                else -> Log.e(TAG, "No migration from version $version")
             }
         }
     }
@@ -160,6 +153,16 @@ class DataBaseHelper(context: Context, databaseFile: File) :
         }
     }
 
+    private fun upgradeV5ToV6(db: SQLiteDatabase) {
+        Log.e(TAG, "Database upgrading: 5 -> 6, add new column for flags in category table")
+        try {
+            db.execSQL("ALTER TABLE $TABLE_CATEGORY ADD COLUMN $CATEGORY_COLUMN_FLAGS $CATEGORY_COLUMN_FLAGS_TYPE;")
+            Log.e(TAG, "Database upgraded successfully: 5 -> 6")
+        } catch (e: Exception) {
+            Log.e(TAG, "Failed to upgrade database for category flags, maybe already exists, ignore and continue: $e")
+        }
+    }
+
     @Suppress("unused")
     private fun downgradeV2ToV1(db: SQLiteDatabase) {
         Log.e(TAG, "Database downgrading: 2 -> 1, rename current note table to backup table")
@@ -211,12 +214,13 @@ class DataBaseHelper(context: Context, databaseFile: File) :
     private fun createCategoryTable(db: SQLiteDatabase) {
         db.execSQL(
             String.format(
-                "CREATE TABLE IF NOT EXISTS %s (%s %s, %s %s, %s %s, %s %s, %s %s)",
+                "CREATE TABLE IF NOT EXISTS %s (%s %s, %s %s, %s %s, %s %s, %s %s, %s %s)",
                 TABLE_CATEGORY, CATEGORY_COLUMN_ID, CATEGORY_COLUMN_ID_TYPE,
                 CATEGORY_COLUMN_TYPE, CATEGORY_COLUMN_TYPE_TYPE,
                 CATEGORY_COLUMN_NAME, CATEGORY_COLUMN_NAME_TYPE,
                 CATEGORY_COLUMN_PREVIEW, CATEGORY_COLUMN_PREVIEW_TYPE,
-                CATEGORY_COLUMN_SEQUENCE, CATEGORY_COLUMN_SEQUENCE_TYPE
+                CATEGORY_COLUMN_SEQUENCE, CATEGORY_COLUMN_SEQUENCE_TYPE,
+                CATEGORY_COLUMN_FLAGS, CATEGORY_COLUMN_FLAGS_TYPE
             )
         )
     }

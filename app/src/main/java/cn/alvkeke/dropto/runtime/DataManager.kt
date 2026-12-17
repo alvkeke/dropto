@@ -4,6 +4,7 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.util.Log
 import cn.alvkeke.dropto.datasource.DataSourceManager
+import cn.alvkeke.dropto.datasource.model.ID_NOT_ASSIGNED
 import cn.alvkeke.dropto.datasource.model.LegacyMigration
 import cn.alvkeke.dropto.datasource.model.LoginResult as DataSourceLoginResult
 import cn.alvkeke.dropto.runtime.model.Category
@@ -349,9 +350,14 @@ object DataManager {
         taskScope.launch { doSaveReactionList(reactions) }
     }
 
-    private fun doCreateCategory(category: Category): Int {
+    private suspend fun doCreateCategory(category: Category): Int {
         return try {
-            category.id = dataSources.insertCategory(category.toRecord())
+            val id = dataSources.insertCategory(category.toRecord())
+            if (id == ID_NOT_ASSIGNED) {
+                Log.e(TAG, "Failed to add new category to database")
+                return -1
+            }
+            category.id = id
             categories.add(category)
             categories.indexOf(category)
         } catch (e: Exception) {
