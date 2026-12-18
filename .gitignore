@@ -34,6 +34,7 @@ google-services.json
 app/release/*
 /.vscode/
 .pi/
+paseo.json
 
 .stignore
 .stignore-shared

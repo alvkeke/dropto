@@ -12,7 +12,8 @@ usage() {
     cat <<EOF
 usage: $(basename "$0") [-w] [-s serial] [-h]
 
-build the debug apk, install it on the device, launch it and follow its logcat.
+build the debug apk, install it on the device, launch it and open its logs
+in purr (falls back to adb logcat when purr is not installed).
 
   -w         also wait for a wireless-debugging device on the same network
              (adb discovers it via mDNS, which takes a few seconds)
@@ -158,6 +159,11 @@ if [ -z "$pid" ]; then
 fi
 
 echo
-echo "==> Following logcat of $PKG (pid $pid), press Ctrl-C to stop"
+if command -v purr >/dev/null; then
+    echo "==> Opening purr for $PKG (pid $pid)"
+    exec purr --serial "$SERIAL" --package "$PKG"
+fi
+
+echo "==> purr not found, following logcat of $PKG (pid $pid), press Ctrl-C to stop"
 echo
 exec adb -s "$SERIAL" logcat -v threadtime --pid="$pid"
